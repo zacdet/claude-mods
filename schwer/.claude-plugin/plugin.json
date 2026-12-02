@@ -1,5 +1,5 @@
 {
   "name": "schwer",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Hält schwere Bash-Befehle (Typecheck, Tests, Build, install) an, die nicht über `schwer` laufen; bringt das Skript bin/schwer mit (maschinenweit höchstens zwei zugleich, lastabhängig, niedrige Priorität, Höchstlaufzeit)"
 }

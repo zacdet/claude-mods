@@ -23,6 +23,10 @@ const SCHWER = [
   'scripts/typecheck-wrapper.sh',
   'FOO=1 timeout 300 pnpm test',
   'git status && pnpm vitest run x',
+  'git status || pnpm test',
+  'echo "a;b" ; pnpm test',
+  "grep -c 'x|y' f | pnpm exec tsc --noEmit",
+  'bash -c "scripts/typecheck-wrapper.sh"',
 ]
 
 const FREI = [
@@ -40,6 +44,10 @@ const FREI = [
   'cat package.json | jq .scripts',
   'pnpm type-check # schwer:frei',
   'deno --version',
+  // Trennzeichen in Anführungszeichen trennen keinen Befehl (früher ein Fehlalarm).
+  'grep -n "type-check:diff\\|typecheck:tests" package.json',
+  "grep -E 'pnpm test|vitest' notes.md",
+  'git commit -m "fix; pnpm test"',
 ]
 
 test('erkennt schwere Befehle ohne schwer', () => {

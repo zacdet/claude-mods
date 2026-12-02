@@ -11,11 +11,43 @@ const SCHWER_HINTER_PM =
   /(^|[\s:])(tsc|vitest|jest|type-?check\S*|typecheck\S*|test\S*|build\S*|install|ci|add|turbo|playwright|-r|--recursive|i)(\s|$)/
 const VORSATZ = /^(\w+=\S*\s+|timeout\s+\S+\s+|nice(\s+-n\s*-?\d+)?\s+|ionice(\s+-c\s*\d)?\s+|time\s+|exec\s+|command\s+|env\s+|sudo\s+)/
 
+/** Teilt an `&&`, `||`, `;`, `|` und Zeilenumbruch, aber nur außerhalb von Anführungszeichen. */
+function teilbefehle(befehl: string): string[] {
+  const teile: string[] = []
+  let aktuell = ''
+  let zitat: '"' | "'" | undefined
+  for (let i = 0; i < befehl.length; i++) {
+    const z = befehl[i]
+    if (zitat) {
+      if (z === '\\' && zitat === '"') {
+        aktuell += z + (befehl[++i] ?? '')
+        continue
+      }
+      if (z === zitat) zitat = undefined
+      aktuell += z
+      continue
+    }
+    if (z === '"' || z === "'") zitat = z
+    else if (z === '\\') {
+      aktuell += z + (befehl[++i] ?? '')
+      continue
+    } else if (z === ';' || z === '|' || z === '\n' || (z === '&' && befehl[i + 1] === '&')) {
+      if (befehl[i + 1] === z) i++
+      teile.push(aktuell)
+      aktuell = ''
+      continue
+    }
+    aktuell += z
+  }
+  teile.push(aktuell)
+  return teile
+}
+
 /** Liefert den ersten Teilbefehl, der schwer ist und nicht über `schwer` läuft, sonst `undefined`. */
 export function schwerOhneSchwer(befehl: string): string | undefined {
   if (befehl.includes(FREIGABE)) return undefined
 
-  for (const roh of befehl.split(/&&|\|\||[;|\n]/)) {
+  for (const roh of teilbefehle(befehl)) {
     let teil = roh.trim().replace(/^[({!]+\s*/, '')
     for (let alt = ''; alt !== teil; ) {
       alt = teil
