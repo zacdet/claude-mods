@@ -1,29 +1,40 @@
 # schwer
 
-Schützt einen geteilten Rechner davor, dass mehrere Claude-Sessions und Subagents gleichzeitig schwere Befehle starten und ihn überlasten. Am 01.12.2026 war genau das passiert: Load 70 auf 8 Kernen und ein OOM.
+Keeps a shared machine from being overloaded when several Claude sessions and subagents start heavy commands at the same time. This mod exists because that happened: a load of 70 on 8 cores, and the machine ran out of memory.
 
-Der Mod besteht aus zwei Teilen:
+("schwer" is German for "heavy".)
 
-- **`bin/schwer`**: Stell es vor einen schweren Befehl, etwa `schwer pnpm exec tsc --noEmit -p plugins/x`.
-  - Auf dem ganzen Rechner laufen höchstens zwei solche Befehle zugleich (`SCHWER_SLOTS`, Standard 2). Den zweiten Platz gibt es nur, solange die Last unter der Kernzahl liegt.
-  - Die Sperre ist `flock -o` in `/tmp/schwer`. Nur `flock` selbst hält sie; ein Kindprozess, der den Befehl überlebt, hält sie also nicht fest.
-  - Der Befehl läuft mit `nice 19` und `ionice` idle und höchstens `SCHWER_MAX` Sekunden (Standard 1800). Danach wird er abgebrochen, Exitcode 124.
-  - Weitere Befehle warten auf einen freien Platz. Der Exitcode des Befehls wird durchgereicht.
-- **Hook auf `Bash`**: Er hält einen schweren Befehl an, der nicht über `schwer` läuft, und sagt Claude, wie er richtig aufgerufen wird. Das gilt auch für Subagents.
-  - Als schwer gelten: `tsc`, `vitest`, `jest`, `pytest`, `turbo`, `playwright`, `deno check|test` und Typecheck-Skripte.
-  - Hinter `pnpm`/`npm`/`yarn`/`bun`/`npx` gelten außerdem: `test*`, `build*`, `type-check*`, `install`, `ci`, `add` und `-r`.
-  - Bewusste Ausnahme: `# schwer:frei` an den Befehl hängen.
+The mod has two parts:
 
-Die Regel dazu steht in `~/.claude/CLAUDE.md`, damit jede Session sie kennt.
+- **`bin/schwer`**: put it in front of a heavy command, for example `schwer pnpm exec tsc --noEmit -p plugins/x`.
+  - At most two such commands run at the same time on the whole machine (`SCHWER_SLOTS`, default 2). The second slot is only used while the load is below the number of cores.
+  - The lock is `flock -o` on files in `/tmp/schwer`. Only `flock` itself holds it, so a child process that outlives the command does not keep it locked.
+  - The command runs with `nice 19`, idle `ionice`, and for at most `SCHWER_MAX` seconds (default 1800). After that it is stopped with exit code 124.
+  - Other commands wait for a free slot. The command's exit code is passed through.
+- **A hook on `Bash`**: it stops a heavy command that does not go through `schwer` and tells Claude how to call it correctly. This also applies to subagents.
+  - These count as heavy: `tsc`, `vitest`, `jest`, `pytest`, `turbo`, `playwright`, `deno check|test`, and type-check scripts.
+  - After `pnpm`/`npm`/`yarn`/`bun`/`npx`, these count as well: `test*`, `build*`, `type-check*`, `install`, `ci`, `add`, and `-r`.
+  - To allow a heavy command on purpose, add `# schwer:frei` ("free") to the end of the command.
 
-## Auf einem neuen Rechner
+Also add a short rule to `~/.claude/CLAUDE.md` that tells every session to run heavy commands through `schwer`. Then Claude does it right the first time instead of being stopped by the hook.
 
-1. `~/.claude/mods/` (mit diesem Ordner) und `~/.claude/CLAUDE.md` auf den Rechner kopieren.
-2. Einrichtung ausführen:
-   ```bash
-   ~/.claude/mods/schwer/einrichten.sh
-   ```
-   Das Skript verlinkt `schwer` nach `~/.local/bin`, trägt den Marketplace `eigene-mods` ein und schaltet den Mod in `~/.claude/settings.json` ein. Vorher sichert es die Datei als `settings.json.vor-schwer`.
-3. Claude neu starten.
+## Set up
 
-Voraussetzungen: `jq`, `flock`, `nice`, `ionice` (Linux, util-linux). Tests: `claude plugin test ~/.claude/mods/schwer`.
+Linux only. You need `jq`, `flock`, `nice` and `ionice` (util-linux).
+
+```bash
+git clone https://github.com/zacdet/claude-mods.git ~/.claude/mods
+~/.claude/mods/schwer/einrichten.sh
+```
+
+The script is safe to run more than once. It:
+
+- links `schwer` into `~/.local/bin`, which must be on your `PATH`,
+- registers the `eigene-mods` marketplace in `~/.claude/settings.json` as the local folder `~/.claude/mods`, and turns the mod on. It first backs the file up as `settings.json.vor-schwer`,
+- installs the mod with `claude plugin install schwer@eigene-mods`.
+
+Then start a new Claude session.
+
+Because the marketplace now points to the local folder, update it with `git -C ~/.claude/mods pull`, then `claude plugin marketplace update eigene-mods` and `claude plugin update schwer@eigene-mods`.
+
+Run the tests with `claude plugin test ~/.claude/mods/schwer`.
