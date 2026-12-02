@@ -1,0 +1,6 @@
+{
+  "name": "usage-band",
+  "version": "0.6.0",
+  "description": "Zeile über dem Prompt: Ordner, Branch, Kontext, 5h und 7d als je 5 farbige Kreise (○ ◐ ●), dazu der 5h-Reset; hinter dem Branch Ticket, Git-Zustand und PR-Status",
+  "types": "./types/index.d.ts"
+}

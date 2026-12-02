@@ -1,0 +1,6 @@
+{
+  "name": "kontext-ampel",
+  "version": "0.4.0",
+  "description": "Dunkles Theme, dessen Hintergrund sich mit dem Kontext tönt: Tannengrün bis 150k, Petrol bis 500k, danach Nachtblau",
+  "types": "./types/index.d.ts"
+}

@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# schwer — schwere Befehle (Typecheck, Tests, Build, install) maschinenweit drosseln.
+# Höchstens SCHWER_SLOTS (Standard 2) solcher Befehle laufen gleichzeitig, alle mit
+# niedrigster CPU- und IO-Priorität; ab dem zweiten Platz nur, solange die Last unter
+# der Kernzahl liegt. Weitere warten, bis ein Platz frei ist.
+# Ein Befehl läuft höchstens SCHWER_MAX Sekunden (Standard 1800), damit ein hängender
+# Befehl (z. B. ein Watch-Modus) nicht alle anderen dauerhaft blockiert.
+# Aufruf: schwer <befehl> [args…]     Beispiel: schwer pnpm exec tsc --noEmit -p plugins/x
+set -uo pipefail
+
+[ $# -gt 0 ] || { echo "Aufruf: schwer <befehl> [args…]" >&2; exit 2; }
+
+slots=${SCHWER_SLOTS:-2}
+kerne=$(nproc)
+max=${SCHWER_MAX:-1800}
+dir=${SCHWER_DIR:-/tmp/schwer} # nur für Tests ändern; alle teilen sich /tmp/schwer
+belegt=199 # Exitcode von flock, wenn der Platz belegt ist
+mkdir -p "$dir" 2>/dev/null && chmod 1777 "$dir" 2>/dev/null
+
+# Die Sperre hält nur flock selbst (-o: der Befehl erbt den Deskriptor nicht). Sie endet
+# also mit dem Befehl, auch wenn ein Kindprozess ihn überlebt.
+versuche() {
+  local i f rc
+  for i in $(seq 1 "$slots"); do
+    # Platz 2 und höher nur, solange die Last (1 min) unter der Kernzahl liegt.
+    if [ "$i" -gt 1 ] && awk -v k="$kerne" '{ exit !($1 >= k) }' /proc/loadavg; then break; fi
+    f="$dir/slot$i.lock"
+    ( umask 000; : >>"$f" ) 2>/dev/null
+    flock -n -o -E "$belegt" "$f" timeout --kill-after=30 "$max" nice -n 19 ionice -c3 "$@"
+    rc=$?
+    [ "$rc" -eq "$belegt" ] && continue
+    [ "$rc" -eq 124 ] && echo "schwer: nach ${max} s abgebrochen (SCHWER_MAX): $*" >&2
+    exit "$rc"
+  done
+}
+
+versuche "$@"
+echo "schwer: wartet auf freien Platz (${slots} belegt): $*" >&2
+while :; do
+  sleep 2
+  versuche "$@"
+done

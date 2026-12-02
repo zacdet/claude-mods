@@ -1,0 +1,43 @@
+// Erkennt schwere Shell-Befehle (Typecheck, Tests, Build, install), die nicht über `schwer` laufen.
+// Reine Funktion ohne Engine-Zugriff, damit sie für sich testbar ist.
+
+/** Im Befehl erlaubt eine Ausnahme, wenn ein schwerer Befehl bewusst ohne `schwer` laufen soll. */
+export const FREIGABE = '# schwer:frei'
+
+const PAKETMANAGER = new Set(['pnpm', 'npm', 'yarn', 'bun', 'npx', 'pnpx', 'bunx'])
+const SCHWER_DIREKT = new Set(['tsc', 'vitest', 'jest', 'pytest', 'turbo', 'playwright'])
+// Unterbefehle bzw. Wörter, die hinter einem Paketmanager schwer sind.
+const SCHWER_HINTER_PM =
+  /(^|[\s:])(tsc|vitest|jest|type-?check\S*|typecheck\S*|test\S*|build\S*|install|ci|add|turbo|playwright|-r|--recursive|i)(\s|$)/
+const VORSATZ = /^(\w+=\S*\s+|timeout\s+\S+\s+|nice(\s+-n\s*-?\d+)?\s+|ionice(\s+-c\s*\d)?\s+|time\s+|exec\s+|command\s+|env\s+|sudo\s+)/
+
+/** Liefert den ersten Teilbefehl, der schwer ist und nicht über `schwer` läuft, sonst `undefined`. */
+export function schwerOhneSchwer(befehl: string): string | undefined {
+  if (befehl.includes(FREIGABE)) return undefined
+
+  for (const roh of befehl.split(/&&|\|\||[;|\n]/)) {
+    let teil = roh.trim().replace(/^[({!]+\s*/, '')
+    for (let alt = ''; alt !== teil; ) {
+      alt = teil
+      teil = teil.replace(VORSATZ, '')
+    }
+    if (teil === '') continue
+
+    const [kopfPfad = '', ...rest] = teil.split(/\s+/)
+    const kopf = kopfPfad.split('/').pop() ?? ''
+    const hinten = rest.join(' ')
+
+    if (kopf === 'schwer') continue
+    if (
+      SCHWER_DIREKT.has(kopf) ||
+      /typecheck/.test(kopf) ||
+      (kopf === 'deno' && /^(check|test)\b/.test(hinten)) ||
+      (/^python3?$/.test(kopf) && /-m\s+pytest\b/.test(hinten)) ||
+      (/^(bash|sh)$/.test(kopf) && /typecheck/.test(hinten)) ||
+      (PAKETMANAGER.has(kopf) && SCHWER_HINTER_PM.test(hinten))
+    ) {
+      return teil
+    }
+  }
+  return undefined
+}
