@@ -51,4 +51,4 @@ Run the tests with `claude plugin test ./usage-band`.
 
 ## Related
 
-[work-like-matt](https://github.com/zacdet/work-like-matt): my working rules for Claude Code with Matt Pocock's skills.
+[leitstelle](https://github.com/zacdet/leitstelle): my working rules for Claude Code with Matt Pocock's skills. One chat dispatches work to other sessions and merges when I say so.
