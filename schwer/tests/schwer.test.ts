@@ -27,6 +27,10 @@ const SCHWER = [
   'echo "a;b" ; pnpm test',
   "grep -c 'x|y' f | pnpm exec tsc --noEmit",
   'bash -c "scripts/typecheck-wrapper.sh"',
+  // Liest eine Shell den Heredoc, sind seine Zeilen Befehle.
+  'bash <<EOF\nnpm test\nEOF',
+  // Nach dem Ende des Heredocs gilt wieder jeder Befehl.
+  "cat > a.md <<'EOF'\nText\nEOF\npnpm test",
 ]
 
 const FREI = [
@@ -48,6 +52,11 @@ const FREI = [
   'grep -n "type-check:diff\\|typecheck:tests" package.json',
   "grep -E 'pnpm test|vitest' notes.md",
   'git commit -m "fix; pnpm test"',
+  // Text in einem Heredoc ist Inhalt, kein Befehl (früher ein Fehlalarm bei PR-Texten).
+  "gh pr create --body-file - <<'EOF'\n## Prüfung\nnpm run type-check -w @x/y → exit 0\nEOF",
+  'cat > notiz.md <<EOF\nnpm test\nEOF',
+  'cat <<-ENDE\n\tpnpm vitest run\n\tENDE',
+  'git commit -F - <<"EOF"\nnpm ci\nEOF',
 ]
 
 test('erkennt schwere Befehle ohne schwer', () => {

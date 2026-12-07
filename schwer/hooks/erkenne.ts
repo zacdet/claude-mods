@@ -11,6 +11,30 @@ const SCHWER_HINTER_PM =
   /(^|[\s:])(tsc|vitest|jest|type-?check\S*|typecheck\S*|test\S*|build\S*|install|ci|add|turbo|playwright|-r|--recursive|i)(\s|$)/
 const VORSATZ = /^(\w+=\S*\s+|timeout\s+\S+\s+|nice(\s+-n\s*-?\d+)?\s+|ionice(\s+-c\s*\d)?\s+|time\s+|exec\s+|command\s+|env\s+|sudo\s+)/
 
+const HEREDOC = /<<(?!<)(-?)\s*(['"]?)([A-Za-z_][\w.-]*)\2/g
+const SHELL_LIEST_HEREDOC = /(^|[;&|(]\s*)(\S*\/)?(bash|sh|zsh|dash)(\s+-\S+)*\s*<</
+
+/**
+ * Entfernt den Text von Heredocs (`cat <<EOF … EOF`): Er ist Inhalt, kein Befehl. Ausnahme: Eine
+ * Shell liest den Heredoc (`bash <<EOF`); dann sind die Zeilen Befehle und bleiben stehen.
+ */
+function ohneHeredocs(befehl: string): string {
+  const zeilen = befehl.split('\n')
+  const behalten: string[] = []
+  for (let i = 0; i < zeilen.length; i++) {
+    const zeile = zeilen[i]
+    behalten.push(zeile)
+    if (SHELL_LIEST_HEREDOC.test(zeile)) continue
+    for (const [, strich, , ende] of zeile.matchAll(HEREDOC)) {
+      while (++i < zeilen.length) {
+        const z = strich ? zeilen[i].replace(/^\t+/, '') : zeilen[i]
+        if (z === ende) break
+      }
+    }
+  }
+  return behalten.join('\n')
+}
+
 /** Teilt an `&&`, `||`, `;`, `|` und Zeilenumbruch, aber nur außerhalb von Anführungszeichen. */
 function teilbefehle(befehl: string): string[] {
   const teile: string[] = []
@@ -47,7 +71,7 @@ function teilbefehle(befehl: string): string[] {
 export function schwerOhneSchwer(befehl: string): string | undefined {
   if (befehl.includes(FREIGABE)) return undefined
 
-  for (const roh of teilbefehle(befehl)) {
+  for (const roh of teilbefehle(ohneHeredocs(befehl))) {
     let teil = roh.trim().replace(/^[({!]+\s*/, '')
     for (let alt = ''; alt !== teil; ) {
       alt = teil
